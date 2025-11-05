@@ -1,0 +1,7 @@
+provar sistema desde cmd: java -jar gruas-app.jar
+
+
+1. CONSTRUIR la imagen Docker:docker build -t gruas-java-app .
+2. EJECUTAR la aplicación:docker run gruas-java-app
+3. EXPORTAR para compartir:docker save -o gruas-app.tar gruas-java-app
+
