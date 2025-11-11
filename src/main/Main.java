@@ -9,41 +9,47 @@ public class Main {
         SistemaGruasFacade fachada = SistemaGruasFacade.getInstancia();
 
         try {
-            fachada.cargarDatosIniciales();
+            // ✅ CORREGIDO: Usar nuevos métodos del Facade
+            fachada.iniciarSistema();
 
             System.out.println("\n--- ESTADO INICIAL DE LA FLOTA ---");
-            fachada.mostrarEstadoCamiones();
-            fachada.mostrarEstadisticas();
+            fachada.mostrarReporte();
+            fachada.mostrarGruasDisponibles();
 
             // 1. Pruebas de funcionalidad CORRECTA
             System.out.println("\n--- PRUEBAS DE FUNCIONALIDAD ---");
 
-            System.out.println("\n>>> Reservando camiones DISPONIBLES:");
-            fachada.procesarSolicitud(2, 60, "Cliente A", "111-111");
-            fachada.procesarSolicitud(3, 45, "Cliente B", "222-222");
-            fachada.mostrarEstadoCamiones();
+            System.out.println("\n>>> Reservando grúas DISPONIBLES:");
+            fachada.solicitarGruaEspecifica(2, 60, "Cliente A");
+            fachada.solicitarGruaEspecifica(3, 45, "Cliente B");
+            fachada.mostrarReporte();
 
-            System.out.println("\n>>> Intentando reservar camión OCUPADO:");
-            fachada.procesarSolicitud(2, 30, "Cliente C", "333-333");
-            fachada.mostrarEstadoCamiones();
+            System.out.println("\n>>> Intentando reservar grúa OCUPADA:");
+            fachada.solicitarGruaEspecifica(2, 30, "Cliente C");
+            fachada.mostrarReporte();
 
-            System.out.println("\n>>> Intentando reservar camión INEXISTENTE:");
-            fachada.procesarSolicitud(99, 30, "Cliente D", "444-444");
+            System.out.println("\n>>> Intentando reservar grúa INEXISTENTE:");
+            fachada.solicitarGruaEspecifica(99, 30, "Cliente D");
 
-            System.out.println("\n>>> Liberando camiones:");
-            fachada.liberarCamion(2);
-            fachada.liberarCamion(3);
-            fachada.mostrarEstadoCamiones();
+            System.out.println("\n>>> Liberando grúas:");
+            fachada.liberarGrua(2);
+            fachada.liberarGrua(3);
+            fachada.mostrarReporte();
 
-            System.out.println("\n>>> Intentando liberar camión YA DISPONIBLE:");
-            fachada.liberarCamion(2);
+            System.out.println("\n>>> Intentando liberar grúa YA DISPONIBLE:");
+            fachada.liberarGrua(2);
 
             System.out.println("\n>>> Reserva automática (primer disponible):");
-            fachada.procesarSolicitudAutomatica(30, "Cliente E", "555-555");
-            fachada.mostrarEstadoCamiones();
+            fachada.solicitarGrua(30, "Cliente E");
+            fachada.mostrarReporte();
+
+            // ✅ CORREGIDO: Avanzar tiempo de simulación
+            System.out.println("\n>>> Avanzando tiempo de simulación:");
+            fachada.avanzarTiempo();
+            fachada.mostrarReporte();
 
             // 2. Guardar estado final
-            fachada.guardarDatosFinales();
+            fachada.cerrarSistema();
 
             // 3. Resumen final
             System.out.println("\n" + "=".repeat(70));
@@ -57,7 +63,7 @@ public class Main {
             System.out.println("\n🛡️  VALIDACIONES IMPLEMENTADAS:");
             System.out.println("   ├── Verificación de estado antes de reservar");
             System.out.println("   ├── Verificación de estado antes de liberar");
-            System.out.println("   ├── Manejo de camiones inexistentes");
+            System.out.println("   ├── Manejo de grúas inexistentes");
             System.out.println("   └── Reserva automática del primer disponible");
             System.out.println("=".repeat(70));
 

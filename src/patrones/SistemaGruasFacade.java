@@ -1,18 +1,11 @@
 package patrones;
 
-import modelo.Camion;
-import modelo.Solicitud;
-
 import java.io.IOException;
-import java.util.List;
-import java.util.Optional;
 
 public class SistemaGruasFacade {
-    // Singleton del Facade
+    // Singleton del Facade (CORRECTO - NO TOCAR)
     private static SistemaGruasFacade instancia;
     private final FlotaManager manager;
-
-    // Contador simple para las solicitudes
     private int contadorSolicitudes = 1;
 
     private SistemaGruasFacade() {
@@ -26,123 +19,188 @@ public class SistemaGruasFacade {
         return instancia;
     }
 
-    // --- MÉTODOS PÚBLICOS DEL FACADE ---
+    // --- INTERFAZ SIMPLIFICADA DEL FACADE (CORREGIDA) ---
 
-    public void cargarDatosIniciales() throws IOException {
+    /**
+     * Inicializa todo el sistema de grúas
+     */
+    public void iniciarSistema() throws IOException {
         manager.cargarCamiones();
+        System.out.println("🚛 SISTEMA DE GRÚAS INICIADO");
     }
 
-    public void guardarDatosFinales() throws IOException {
+    /**
+     * Cierra el sistema guardando todos los datos
+     */
+    public void cerrarSistema() throws IOException {
         manager.guardarCamiones();
+        System.out.println("💾 SISTEMA DE GRÚAS CERRADO - Datos guardados");
     }
 
-    public void mostrarEstadoCamiones() {
-        List<Camion> camiones = manager.getCamiones();
-        if (camiones.isEmpty()) {
-            System.out.println("No hay camiones registrados.");
+    /**
+     * Solicita una grúa disponible automáticamente
+     * @param minutos Tiempo de servicio requerido
+     * @param cliente Información del cliente
+     * @return ID de la grúa asignada o -1 si no hay disponibles
+     */
+    public int solicitarGrua(int minutos, String cliente) {
+        var gruaDisponible = manager.encontrarCamionDisponible();
+
+        if (gruaDisponible.isPresent()) {
+            int idGrua = gruaDisponible.get().getId();
+            boolean exito = reservarGrua(idGrua, minutos, cliente);
+            return exito ? idGrua : -1;
+        }
+
+        System.out.println("❌ No hay grúas disponibles en este momento");
+        return -1;
+    }
+
+    /**
+     * Solicita una grúa específica por su ID
+     * @param idGrua ID de la grúa específica
+     * @param minutos Tiempo de servicio requerido
+     * @param cliente Información del cliente
+     * @return true si la reserva fue exitosa
+     */
+    public boolean solicitarGruaEspecifica(int idGrua, int minutos, String cliente) {
+        var grua = manager.buscarCamionPorId(idGrua);
+
+        if (grua.isEmpty()) {
+            System.out.println("❌ No existe la grúa con ID: " + idGrua);
+            return false;
+        }
+
+        if (!"Disponible".equals(grua.get().getEstadoNombre())) {
+            System.out.println("❌ La grúa " + idGrua + " no está disponible. Estado: " + grua.get().getEstadoNombre());
+            return false;
+        }
+
+        return reservarGrua(idGrua, minutos, cliente);
+    }
+
+    /**
+     * Libera una grúa que estaba en servicio
+     * @param idGrua ID de la grúa a liberar
+     * @return true si la liberación fue exitosa
+     */
+    public boolean liberarGrua(int idGrua) {
+        var grua = manager.buscarCamionPorId(idGrua);
+
+        if (grua.isEmpty()) {
+            System.out.println("❌ No existe la grúa con ID: " + idGrua);
+            return false;
+        }
+
+        if ("Disponible".equals(grua.get().getEstadoNombre())) {
+            System.out.println("ℹ️ La grúa " + idGrua + " ya está disponible");
+            return true;
+        }
+
+        grua.get().liberar();
+        System.out.println("✅ Grúa " + idGrua + " liberada exitosamente");
+        return true;
+    }
+
+    /**
+     * Muestra un reporte completo del estado del sistema
+     */
+    public void mostrarReporte() {
+        var gruas = manager.getCamiones();
+
+        if (gruas.isEmpty()) {
+            System.out.println("📊 No hay grúas registradas en el sistema");
             return;
         }
-        System.out.println("--- Reporte de Flota ---");
-        for (Camion c : camiones) {
-            System.out.println(c);
-        }
-        System.out.println("-------------------------");
-    }
 
-    /**
-     * Procesa una nueva solicitud de servicio.
-     * @param idCamion id del camión a reservar
-     * @param tiempoServicio tiempo que estará ocupado
-     * @param nombreCliente nombre del cliente
-     * @param telefonoCliente teléfono del cliente
-     */
-    public void procesarSolicitud(int idCamion, int tiempoServicio, String nombreCliente, String telefonoCliente) {
-        Optional<Camion> optCamion = manager.buscarCamionPorId(idCamion);
+        System.out.println("\n📊 REPORTE DEL SISTEMA DE GRÚAS");
+        System.out.println("=================================");
 
-        if (optCamion.isPresent()) {
-            Camion camion = optCamion.get();
+        long disponibles = gruas.stream()
+                .filter(g -> "Disponible".equals(g.getEstadoNombre()))
+                .count();
+        long ocupadas = gruas.size() - disponibles;
 
-            // ✅ CORRECCIÓN: Verificar si el camión está disponible ANTES de reservar
-            if (!"Disponible".equals(camion.getEstadoNombre())) {
-                System.out.println("[FACADE] ERROR: No se puede reservar el camión " + idCamion +
-                        " - Estado actual: " + camion.getEstadoNombre());
-                return;
-            }
-
-            // 1. Lógica principal: Intenta reservar (delega al Patrón State)
-            camion.reservar(tiempoServicio);
-
-            // 2. Si la reserva fue exitosa (el estado cambió a Ocupado):
-            if ("Ocupado".equals(camion.getEstadoNombre())) {
-                // 3. Registrar la Solicitud (simulación)
-                Solicitud nuevaSolicitud = new Solicitud(
-                        contadorSolicitudes++,
-                        nombreCliente,
-                        telefonoCliente,
-                        tiempoServicio
-                );
-                nuevaSolicitud.setCamionAsignadoId(idCamion);
-
-                System.out.println("[FACADE] ✅ Solicitud ID " + nuevaSolicitud.getId() +
-                        " procesada. Camión " + idCamion + " asignado por " +
-                        tiempoServicio + " minutos.");
-            } else {
-                System.out.println("[FACADE] ❌ La reserva no pudo completarse para el camión " + idCamion);
-            }
-        } else {
-            System.out.println("[FACADE] ❌ ERROR: Camión ID " + idCamion + " no encontrado.");
-        }
-    }
-
-    public void liberarCamion(int idCamion) {
-        Optional<Camion> optCamion = manager.buscarCamionPorId(idCamion);
-
-        if (optCamion.isPresent()) {
-            Camion camion = optCamion.get();
-
-            // ✅ CORRECCIÓN: Verificar si el camión está ocupado antes de liberar
-            if ("Disponible".equals(camion.getEstadoNombre())) {
-                System.out.println("[FACADE] ℹ️  INFO: El camión " + idCamion + " ya está disponible.");
-                return;
-            }
-
-            // Delega al Patrón State para liberar el camión
-            camion.liberar();
-            System.out.println("[FACADE] ✅ Camión " + idCamion + " liberado exitosamente.");
-        } else {
-            System.out.println("[FACADE] ❌ ERROR: Camión ID " + idCamion + " no encontrado.");
-        }
-    }
-
-    // --- MÉTODOS ADICIONALES ÚTILES ---
-
-    /**
-     * Encuentra y reserva el primer camión disponible
-     */
-    public void procesarSolicitudAutomatica(int tiempoServicio, String nombreCliente, String telefonoCliente) {
-        List<Camion> camiones = manager.getCamiones();
-        for (Camion camion : camiones) {
-            if ("Disponible".equals(camion.getEstadoNombre())) {
-                procesarSolicitud(camion.getId(), tiempoServicio, nombreCliente, telefonoCliente);
-                return;
-            }
-        }
-        System.out.println("[FACADE] ❌ No hay camiones disponibles en este momento.");
-    }
-
-    /**
-     * Muestra estadísticas de la flota
-     */
-    public void mostrarEstadisticas() {
-        List<Camion> camiones = manager.getCamiones();
-        long disponibles = camiones.stream().filter(c -> "Disponible".equals(c.getEstadoNombre())).count();
-        long ocupados = camiones.stream().filter(c -> "Ocupado".equals(c.getEstadoNombre())).count();
-
-        System.out.println("\n--- ESTADÍSTICAS DE FLOTA ---");
-        System.out.println("Total de camiones: " + camiones.size());
+        System.out.println("Total de grúas: " + gruas.size());
         System.out.println("Disponibles: " + disponibles);
-        System.out.println("Ocupados: " + ocupados);
-        System.out.println("Tasa de ocupación: " + (ocupados * 100 / camiones.size()) + "%");
-        System.out.println("------------------------------");
+        System.out.println("Ocupadas: " + ocupadas);
+        System.out.println("Tasa de ocupación: " + (gruas.size() > 0 ?
+                String.format("%.1f", (ocupadas * 100.0 / gruas.size())) + "%" : "0%"));
+
+        System.out.println("\n--- DETALLE POR GRÚA ---");
+        for (var grua : gruas) {
+            String estado = grua.getEstadoNombre();
+            String tiempo = estado.equals("Ocupado") ?
+                    " (" + grua.getTiempoRestanteServicio() + " min restantes)" : "";
+
+            // ✅ CORREGIDO: Usar getMatricula() en lugar de getPatente()
+            System.out.printf("Grúa %d: %s - %s | %s%s%n",
+                    grua.getId(), grua.getMatricula(), grua.getModelo(), estado, tiempo);
+        }
+        System.out.println("========================\n");
+    }
+
+    /**
+     * Avanza el tiempo de simulación (reduce tiempos de servicio)
+     */
+    public void avanzarTiempo() {
+        manager.actualizarTiemposServicio();
+        System.out.println("⏰ Tiempo avanzado - servicios actualizados");
+    }
+
+    /**
+     * Muestra solo las grúas disponibles
+     */
+    public void mostrarGruasDisponibles() {
+        var disponibles = manager.getCamiones().stream()
+                .filter(g -> "Disponible".equals(g.getEstadoNombre()))
+                .toList();
+
+        if (disponibles.isEmpty()) {
+            System.out.println("ℹ️ No hay grúas disponibles en este momento");
+            return;
+        }
+
+        System.out.println("\n🟢 GRÚAS DISPONIBLES:");
+        disponibles.forEach(g ->
+                // ✅ CORREGIDO: Usar getMatricula() en lugar de getPatente()
+                System.out.printf("  - Grúa %d: %s - %s%n",
+                        g.getId(), g.getMatricula(), g.getModelo())
+        );
+        System.out.println();
+    }
+
+    // --- MÉTODOS PRIVADOS (COMPLEJIDAD OCULTA AL CLIENTE) ---
+
+    /**
+     * Método interno para procesar la reserva - EL CLIENTE NO VE ESTO
+     */
+    private boolean reservarGrua(int idGrua, int minutos, String cliente) {
+        try {
+            var grua = manager.obtenerCamionPorId(idGrua);
+            grua.reservar(minutos);
+
+            // Registro interno que el cliente no necesita conocer
+            registrarSolicitudInterna(idGrua, minutos, cliente);
+
+            System.out.println("✅ Grúa " + idGrua + " asignada a '" + cliente + "' por " + minutos + " minutos");
+            return true;
+
+        } catch (Exception e) {
+            System.out.println("❌ Error al asignar grúa " + idGrua + ": " + e.getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * Registro interno de solicitud - COMPLEJIDAD OCULTA
+     */
+    private void registrarSolicitudInterna(int idGrua, int minutos, String cliente) {
+        String idSolicitud = "SOL-" + (contadorSolicitudes++);
+        // Esto es interno - el cliente no interactúa con solicitudes directamente
+        System.out.println("📋 [Interno] Solicitud " + idSolicitud +
+                " - Grúa: " + idGrua +
+                " - Cliente: " + cliente +
+                " - Tiempo: " + minutos + "min");
     }
 }
